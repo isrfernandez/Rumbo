@@ -34,14 +34,15 @@ data class OnboardingUiState(
     val suggestedLimit: Double get() = BaselineCalculator.suggestedDailyLimit(baseline)
     val effectiveLimit: Double get() = if (mode == GoalMode.ABSTAIN) 0.0 else dailyLimit ?: suggestedLimit
 
-    /** Gasto mensual estimado si se cumple el objetivo, frente al de partida. */
+    val isLowBaseline: Boolean get() = BaselineCalculator.isLowBaseline(baseline)
+
+    /** Límite semanal: nunca por encima de un 25 % menos que la línea base. */
+    val effectiveWeeklyLimit: Double
+        get() = if (mode == GoalMode.ABSTAIN) 0.0 else BaselineCalculator.weeklyLimit(baseline, effectiveLimit)
+
+    /** Ahorro mensual estimado si se cumple el límite semanal. */
     val monthlySavingsEstimate: Double
-        get() {
-            val base = baseline
-            if (base.weeklyUbe <= 0) return 0.0
-            val keptRatio = (effectiveLimit * 7 / base.weeklyUbe).coerceIn(0.0, 1.0)
-            return base.weeklySpend * (1 - keptRatio) * 30.0 / 7.0
-        }
+        get() = BaselineCalculator.monthlySavings(baseline, effectiveWeeklyLimit)
 
     companion object {
         const val STEPS = 3

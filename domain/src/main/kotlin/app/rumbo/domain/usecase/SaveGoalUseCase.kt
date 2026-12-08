@@ -1,6 +1,7 @@
 package app.rumbo.domain.usecase
 
 import app.rumbo.domain.calc.Baseline
+import app.rumbo.domain.calc.BaselineCalculator
 import app.rumbo.domain.model.GoalMode
 import app.rumbo.domain.model.UserGoal
 import app.rumbo.domain.repository.GoalRepository
@@ -18,7 +19,7 @@ class SaveGoalUseCase @Inject constructor(
             UserGoal(
                 mode = mode,
                 dailyLimitUbe = daily,
-                weeklyLimitUbe = daily * 7,
+                weeklyLimitUbe = if (mode == GoalMode.ABSTAIN) 0.0 else BaselineCalculator.weeklyLimit(baseline, daily),
                 baselineWeeklyUbe = baseline.weeklyUbe,
                 baselineWeeklySpend = baseline.weeklySpend,
                 baselineWeeklyKcal = baseline.weeklyKcal,

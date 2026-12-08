@@ -22,4 +22,19 @@ class BaselineCalculatorTest {
         // consumo bajo -> mínimo 1
         assertEquals(1.0, BaselineCalculator.suggestedDailyLimit(Baseline(3.0, 0.0, 0)), 0.0)
     }
+
+    @Test fun `con consumo bajo el limite semanal sigue siendo un 25 por ciento menos`() {
+        // 5 cañas/semana = 4 UBE y 10 €. El mínimo diario (1 UBE) supera su media,
+        // pero el límite semanal queda en 3 UBE y el ahorro no es cero.
+        val base = Baseline(4.0, 10.0, 425)
+        assertEquals(true, BaselineCalculator.isLowBaseline(base))
+        assertEquals(3.0, BaselineCalculator.weeklyLimit(base, 1.0), 0.0)
+        assertEquals(2.5 * 30 / 7, BaselineCalculator.monthlySavings(base, 3.0), 1e-9)
+    }
+
+    @Test fun `el limite semanal sale del diario si es mas estricto`() {
+        val base = Baseline(28.0, 70.0, 3000)
+        assertEquals(14.0, BaselineCalculator.weeklyLimit(base, 2.0), 0.0)
+        assertEquals(false, BaselineCalculator.isLowBaseline(base))
+    }
 }
