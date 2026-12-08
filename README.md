@@ -25,4 +25,5 @@ Los detalles están en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Estado
 
-Paso 1 de 4: base del proyecto, tema visual, navegación y base de datos con el catálogo de bebidas y los hitos precargados.
+- Paso 1: base del proyecto, tema, navegación y base de datos con el catálogo y los hitos precargados.
+- Paso 2: motor de cálculo con tests, onboarding (consumo habitual y meta) y pantalla Hoy funcional con el diseño v2: anillo animado, racha, ahorro, calorías, registro en un toque con vibración y deshacer.
