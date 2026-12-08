@@ -238,7 +238,16 @@ private fun GoalStep(state: OnboardingUiState, onMode: (GoalMode) -> Unit, onLim
                     Text("Límite diario", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${state.effectiveLimit.formatUbe()} UBE", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
                     Text(
-                        "Una caña son 0,8 UBE y una copa de vino, 1,6. Te sugerimos ${state.suggestedLimit.formatUbe()} (un 25 % menos que ahora).",
+                        "Y como mucho ${state.effectiveWeeklyLimit.formatUbe()} UBE a la semana.",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        if (state.isLowBaseline) {
+                            "Ya bebes poco: te proponemos un máximo de ${state.suggestedLimit.formatUbe()} al día y un 25 % menos a la semana. Una caña son 0,8 UBE y una copa de vino, 1,6."
+                        } else {
+                            "Te sugerimos ${state.suggestedLimit.formatUbe()} al día, un 25 % menos que ahora. Una caña son 0,8 UBE y una copa de vino, 1,6."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -284,7 +293,7 @@ private fun SummaryStep(state: OnboardingUiState) {
     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SummaryCard(
             value = if (state.mode == GoalMode.ABSTAIN) "0 UBE" else "${state.effectiveLimit.formatUbe()} UBE",
-            label = if (state.mode == GoalMode.ABSTAIN) "Tu meta: cero alcohol" else "Tu límite diario",
+            label = if (state.mode == GoalMode.ABSTAIN) "Tu meta: cero alcohol" else "al día, y ${state.effectiveWeeklyLimit.formatUbe()} UBE a la semana",
             container = MaterialTheme.colorScheme.primaryContainer,
             ink = MaterialTheme.colorScheme.onPrimaryContainer,
         )

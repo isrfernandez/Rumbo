@@ -23,12 +23,42 @@ object BaselineCalculator {
         return Baseline(ube, spend, kcal.toInt())
     }
 
+    /** Reducción de la primera etapa: un 25 % menos que el consumo de partida. */
+    const val FIRST_STAGE_REDUCTION = 0.25
+
+    /** Mínimo diario razonable (algo más de una caña) para no convertir la reducción en abstinencia. */
+    const val MIN_DAILY_LIMIT = 1.0
+
     /**
-     * Límite diario sugerido para la primera etapa de reducción: un 25 % menos que la media
-     * diaria actual, redondeado a medias UBE y nunca por debajo de 1 UBE.
+     * Límite diario sugerido: un 25 % menos que la media diaria actual, redondeado a medias UBE
+     * y nunca por debajo de [MIN_DAILY_LIMIT]. Con consumos bajos ese mínimo supera la media;
+     * la reducción real la marca entonces el límite semanal ([weeklyLimit]).
      */
     fun suggestedDailyLimit(baseline: Baseline): Double {
-        val target = baseline.weeklyUbe / 7.0 * 0.75
-        return (Math.round(target * 2) / 2.0).coerceAtLeast(1.0)
+        val target = baseline.weeklyUbe / 7.0 * (1 - FIRST_STAGE_REDUCTION)
+        return roundHalf(target).coerceAtLeast(MIN_DAILY_LIMIT)
     }
+
+    /** ¿El mínimo diario está por encima de lo que ya bebe de media? */
+    fun isLowBaseline(baseline: Baseline): Boolean =
+        baseline.weeklyUbe / 7.0 * (1 - FIRST_STAGE_REDUCTION) < MIN_DAILY_LIMIT
+
+    /**
+     * Límite semanal: el diario × 7, pero nunca por encima de un 25 % menos que la línea base,
+     * para que reducir siempre signifique beber menos que antes.
+     */
+    fun weeklyLimit(baseline: Baseline, dailyLimit: Double): Double {
+        val fromDaily = dailyLimit * 7
+        if (baseline.weeklyUbe <= 0) return fromDaily
+        return minOf(fromDaily, roundHalf(baseline.weeklyUbe * (1 - FIRST_STAGE_REDUCTION)).coerceAtLeast(0.5))
+    }
+
+    /** Ahorro mensual estimado si se cumple el límite semanal. */
+    fun monthlySavings(baseline: Baseline, weeklyLimit: Double): Double {
+        if (baseline.weeklyUbe <= 0) return 0.0
+        val keptRatio = (weeklyLimit / baseline.weeklyUbe).coerceIn(0.0, 1.0)
+        return baseline.weeklySpend * (1 - keptRatio) * 30.0 / 7.0
+    }
+
+    private fun roundHalf(value: Double): Double = Math.round(value * 2) / 2.0
 }
