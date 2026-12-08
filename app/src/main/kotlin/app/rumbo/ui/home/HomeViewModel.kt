@@ -2,55 +2,59 @@ package app.rumbo.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.rumbo.domain.model.ConsumptionSource
+import app.rumbo.domain.model.Dashboard
 import app.rumbo.domain.model.DrinkType
 import app.rumbo.domain.repository.DrinkTypeRepository
-import app.rumbo.domain.repository.GoalRepository
+import app.rumbo.domain.usecase.LogConsumptionUseCase
+import app.rumbo.domain.usecase.LogResult
+import app.rumbo.domain.usecase.ObserveDashboardUseCase
+import app.rumbo.domain.usecase.UndoConsumptionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class HomeUiState(
-    val todayUbe: Double = 0.0,
-    val todayGrams: Double = 0.0,
-    val dailyLimitUbe: Double = DEFAULT_DAILY_LIMIT,
-    val streakDays: Int = 0,
-    val savedEuros: Double = 0.0,
-    val avoidedKcal: Int = 0,
+    val dashboard: Dashboard? = null,
     val quickAdd: List<DrinkType> = emptyList(),
-) {
-    val progress: Float get() = if (dailyLimitUbe > 0) (todayUbe / dailyLimitUbe).toFloat() else 0f
-    val isOverLimit: Boolean get() = dailyLimitUbe > 0 && todayUbe > dailyLimitUbe
+    val allDrinks: List<DrinkType> = emptyList(),
+)
 
-    companion object {
-        /** Límite provisional hasta que exista el onboarding (paso 2). */
-        const val DEFAULT_DAILY_LIMIT = 4.0
-    }
-}
-
-/**
- * Paso 1: solo lee el catálogo de registro rápido y el objetivo.
- * El cálculo de UBE, racha y ahorro llega con el motor de cálculo (paso 2).
- */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    observeDashboard: ObserveDashboardUseCase,
     drinkTypes: DrinkTypeRepository,
-    goals: GoalRepository,
+    private val logConsumption: LogConsumptionUseCase,
+    private val undoConsumption: UndoConsumptionUseCase,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState> = combine(
+        observeDashboard(),
         drinkTypes.observeQuickAdd(),
-        goals.observeActive(),
-    ) { quickAdd, goal ->
-        HomeUiState(
-            dailyLimitUbe = goal?.dailyLimitUbe ?: HomeUiState.DEFAULT_DAILY_LIMIT,
-            quickAdd = quickAdd,
-        )
+        drinkTypes.observeActive(),
+    ) { dashboard, quick, all ->
+        HomeUiState(dashboard, quick, all)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
-    fun onQuickAdd(drink: DrinkType) {
-        // Paso 2: registrar el consumo y recalcular.
+    private val _logged = Channel<LogResult>(Channel.BUFFERED)
+
+    /** Cada registro completado, para animar el "+UBE", vibrar y ofrecer deshacer. */
+    val logged: Flow<LogResult> = _logged.receiveAsFlow()
+
+    fun log(drink: DrinkType, source: ConsumptionSource = ConsumptionSource.QUICK_ADD) {
+        viewModelScope.launch {
+            logConsumption(drink.id, 1.0, source)?.let { _logged.send(it) }
+        }
+    }
+
+    fun undo(consumptionId: Long) {
+        viewModelScope.launch { undoConsumption(consumptionId) }
     }
 }
