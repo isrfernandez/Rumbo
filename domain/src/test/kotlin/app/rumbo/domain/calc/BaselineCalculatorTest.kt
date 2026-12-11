@@ -37,4 +37,9 @@ class BaselineCalculatorTest {
         assertEquals(14.0, BaselineCalculator.weeklyLimit(base, 2.0), 0.0)
         assertEquals(false, BaselineCalculator.isLowBaseline(base))
     }
+
+    @Test fun `sugiere consultar al medico desde 4 UBE diarias de media`() {
+        assertEquals(true, BaselineCalculator.suggestsMedicalAdvice(Baseline(28.0, 0.0, 0)))
+        assertEquals(false, BaselineCalculator.suggestsMedicalAdvice(Baseline(27.5, 0.0, 0)))
+    }
 }

@@ -74,7 +74,16 @@ private fun MainScaffold(navController: NavHostController = rememberNavControlle
             }
             composable(Destination.Progress.route) { ProgressScreen() }
             composable(Destination.Rewards.route) { RewardsScreen() }
-            composable(Destination.Settings.route) { SettingsScreen() }
+            composable(Destination.Settings.route) {
+                SettingsScreen(onEditGoal = { navController.navigate(Destination.Goal.route) })
+            }
+            composable(
+                route = Destination.Goal.route,
+                enterTransition = { slideInVertically { it } + fadeIn() },
+                exitTransition = { slideOutVertically { it } + fadeOut() },
+            ) {
+                OnboardingScreen(onFinished = { navController.popBackStack() })
+            }
             composable(
                 route = Destination.Voice.route,
                 enterTransition = { slideInVertically { it } + fadeIn() },
