@@ -1,6 +1,7 @@
 package app.rumbo.domain.calc
 
 import app.rumbo.domain.model.DrinkType
+import app.rumbo.domain.model.UserGoal
 
 /** Consumo habitual de partida, calculado a partir de las raciones semanales que indica el usuario. */
 data class Baseline(
@@ -8,6 +9,10 @@ data class Baseline(
     val weeklySpend: Double,
     val weeklyKcal: Int,
 )
+
+/** Línea base guardada con el objetivo, para poder editarlo sin volver a contar las bebidas. */
+val UserGoal.baseline: Baseline
+    get() = Baseline(baselineWeeklyUbe, baselineWeeklySpend, baselineWeeklyKcal)
 
 object BaselineCalculator {
     /** @param weeklyServings bebida del catálogo -> raciones por semana. */
@@ -22,6 +27,15 @@ object BaselineCalculator {
         }
         return Baseline(ube, spend, kcal.toInt())
     }
+
+    /**
+     * Línea base a partir de un día normal: el usuario indica cuántas toma al día
+     * y la base se guarda en semanas (× 7) para el resto de cálculos.
+     *
+     * @param dailyServings bebida del catálogo -> raciones en un día normal.
+     */
+    fun computeFromDaily(dailyServings: Map<DrinkType, Double>): Baseline =
+        compute(dailyServings.mapValues { (_, servings) -> servings * 7 })
 
     /** Reducción de la primera etapa: un 25 % menos que el consumo de partida. */
     const val FIRST_STAGE_REDUCTION = 0.25
@@ -59,6 +73,16 @@ object BaselineCalculator {
         val keptRatio = (weeklyLimit / baseline.weeklyUbe).coerceIn(0.0, 1.0)
         return baseline.weeklySpend * (1 - keptRatio) * 30.0 / 7.0
     }
+
+    /**
+     * Media diaria a partir de la cual cortar o reducir de golpe puede dar síntomas de abstinencia
+     * y conviene consultarlo con un profesional (40 g de alcohol al día).
+     */
+    const val MEDICAL_ADVICE_DAILY_UBE = 4.0
+
+    /** ¿Conviene sugerir, con calma, hablarlo con el médico antes de empezar? */
+    fun suggestsMedicalAdvice(baseline: Baseline): Boolean =
+        baseline.weeklyUbe / 7.0 >= MEDICAL_ADVICE_DAILY_UBE
 
     private fun roundHalf(value: Double): Double = Math.round(value * 2) / 2.0
 }

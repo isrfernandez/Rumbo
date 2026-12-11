@@ -37,4 +37,17 @@ class BaselineCalculatorTest {
         assertEquals(14.0, BaselineCalculator.weeklyLimit(base, 2.0), 0.0)
         assertEquals(false, BaselineCalculator.isLowBaseline(base))
     }
+
+    @Test fun `sugiere consultar al medico desde 4 UBE diarias de media`() {
+        assertEquals(true, BaselineCalculator.suggestsMedicalAdvice(Baseline(28.0, 0.0, 0)))
+        assertEquals(false, BaselineCalculator.suggestsMedicalAdvice(Baseline(27.5, 0.0, 0)))
+    }
+
+    @Test fun `el consumo diario se convierte en linea base semanal`() {
+        // 2 cañas al día = 1,6 UBE/día -> 11,2 UBE, 28 € y 1.190 kcal a la semana.
+        val base = BaselineCalculator.computeFromDaily(mapOf(caña to 2.0))
+        assertEquals(11.2, base.weeklyUbe, 1e-9)
+        assertEquals(28.0, base.weeklySpend, 1e-9)
+        assertEquals(1190, base.weeklyKcal)
+    }
 }
