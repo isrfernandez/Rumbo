@@ -7,18 +7,21 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val LightColors = lightColorScheme(
-    primary = Petrol,
+    primary = Electric,
     onPrimary = Paper,
-    primaryContainer = Mint,
-    onPrimaryContainer = PetrolDeep,
-    secondary = Amber,
-    onSecondary = Ink,
-    secondaryContainer = AmberSoft,
-    onSecondaryContainer = AmberInk,
-    tertiary = PetrolDeep,
+    primaryContainer = ElectricMist,
+    onPrimaryContainer = Midnight,
+    secondary = Peacock,
+    onSecondary = Paper,
+    secondaryContainer = PeacockMist,
+    onSecondaryContainer = PeacockDeep,
+    tertiary = Iris,
     onTertiary = Paper,
     background = Mist,
     onBackground = Ink,
@@ -28,22 +31,23 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = InkSoft,
     surfaceContainer = Paper,
     surfaceContainerHigh = Paper,
+    surfaceContainerLow = Paper,
     outline = InkSoft,
     outlineVariant = MistTrack,
     error = Warning,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = PetrolLight,
-    onPrimary = PetrolDeep,
-    primaryContainer = PetrolDark,
-    onPrimaryContainer = Mint,
-    secondary = Amber,
-    onSecondary = Ink,
-    secondaryContainer = AmberInk,
-    onSecondaryContainer = AmberSoft,
-    tertiary = Mint,
-    onTertiary = PetrolDeep,
+    primary = ElectricSoft,
+    onPrimary = Midnight,
+    primaryContainer = ElectricDeep,
+    onPrimaryContainer = ElectricMist,
+    secondary = Glow,
+    onSecondary = Midnight,
+    secondaryContainer = PeacockDeep,
+    onSecondaryContainer = PeacockMist,
+    tertiary = Color(0xFFB4A3FF),
+    onTertiary = Midnight,
     background = NightBackground,
     onBackground = NightInk,
     surface = NightSurface,
@@ -52,10 +56,14 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = NightInkSoft,
     surfaceContainer = NightSurface,
     surfaceContainerHigh = NightSurfaceHigh,
+    surfaceContainerLow = NightSurface,
     outline = NightInkSoft,
     outlineVariant = NightSurfaceHigh,
-    error = Amber,
+    error = NearLimit,
 )
+
+/** true cuando Rumbo pinta en modo oscuro (para paletas que no viven en el ColorScheme). */
+val LocalRumboDark = staticCompositionLocalOf { false }
 
 val RumboShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -74,10 +82,12 @@ fun RumboTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = RumboTypography,
-        shapes = RumboShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalRumboDark provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColors else LightColors,
+            typography = RumboTypography,
+            shapes = RumboShapes,
+            content = content,
+        )
+    }
 }

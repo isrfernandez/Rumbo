@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -13,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,10 +59,13 @@ import app.rumbo.domain.model.DrinkType
 import app.rumbo.domain.model.GoalMode
 import app.rumbo.ui.components.formatEuros
 import app.rumbo.ui.components.formatUbe
-import app.rumbo.ui.theme.Amber
-import app.rumbo.ui.theme.HeroGradient
-import app.rumbo.ui.theme.Ink
-import app.rumbo.ui.theme.Mint
+import app.rumbo.ui.theme.AuroraOrbs
+import app.rumbo.ui.theme.ElectricGradient
+import app.rumbo.ui.theme.Frost
+import app.rumbo.ui.theme.Glow
+import app.rumbo.ui.theme.flowingGradient
+import app.rumbo.ui.theme.halo
+import app.rumbo.ui.theme.rememberBreath
 import app.rumbo.ui.theme.icon
 import app.rumbo.ui.theme.palette
 
@@ -107,25 +112,33 @@ private fun Header(step: Int) {
         "¡Todo listo!" to "Esto es lo que te espera.",
     )
     val progress by animateFloatAsState((step + 1f) / OnboardingUiState.STEPS, label = "progress")
-    Column(
+    Box(
         Modifier
             .fillMaxWidth()
-            .background(HeroGradient)
-            .statusBarsPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .flowingGradient(),
     ) {
-        LinearProgressIndicator(
-            progress = { progress },
-            color = Amber,
-            trackColor = Color.White.copy(alpha = 0.2f),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp),
-        )
-        Text("Paso ${step + 1} de ${OnboardingUiState.STEPS}", style = MaterialTheme.typography.labelMedium, color = Mint)
-        Text(titles[step].first, style = MaterialTheme.typography.headlineMedium, color = Color.White)
-        Text(titles[step].second, style = MaterialTheme.typography.bodyMedium, color = Mint)
+        AuroraOrbs(Modifier.matchParentSize())
+        Column(
+            Modifier
+                .statusBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            LinearProgressIndicator(
+                progress = { progress },
+                color = Glow,
+                trackColor = Color.White.copy(alpha = 0.2f),
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .halo(Glow.copy(alpha = 0.5f), radius = 6.dp, cornerRadius = 3.dp),
+            )
+            Text("Paso ${step + 1} de ${OnboardingUiState.STEPS}", style = MaterialTheme.typography.labelMedium, color = Frost)
+            Text(titles[step].first, style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text(titles[step].second, style = MaterialTheme.typography.bodyMedium, color = Frost)
+        }
     }
 }
 
@@ -168,6 +181,7 @@ private fun ServingRow(drink: DrinkType, count: Int, onChange: (DrinkType, Int) 
             Box(
                 Modifier
                     .size(40.dp)
+                    .halo(palette.accent.copy(alpha = 0.45f), radius = 6.dp)
                     .background(palette.accent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -256,7 +270,7 @@ private fun GoalStep(state: OnboardingUiState, onMode: (GoalMode) -> Unit, onLim
                         onValueChange = { onLimit((Math.round(it * 2) / 2.0)) },
                         valueRange = 0.5f..8f,
                         steps = 14,
-                        colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = MaterialTheme.colorScheme.primary),
+                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.secondary, activeTrackColor = MaterialTheme.colorScheme.primary),
                     )
                 }
             }
@@ -267,12 +281,15 @@ private fun GoalStep(state: OnboardingUiState, onMode: (GoalMode) -> Unit, onLim
 @Composable
 private fun ModeCard(title: String, body: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val glow by animateFloatAsState(if (selected) 1f else 0f, tween(450), label = "modeGlow")
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        border = if (selected) BorderStroke(2.dp, colors.primary) else null,
+        border = if (selected) BorderStroke(2.dp, ElectricGradient) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) colors.primaryContainer else colors.surface),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .halo(colors.primary.copy(alpha = 0.6f), radius = 14.dp, cornerRadius = 24.dp, intensity = { glow }),
     ) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -339,14 +356,25 @@ private fun Footer(state: OnboardingUiState, onBack: () -> Unit, onNext: () -> U
             TextButton(onClick = onBack, modifier = Modifier.height(56.dp)) { Text("Atrás", style = MaterialTheme.typography.labelLarge) }
         }
         Spacer(Modifier.weight(1f))
+        val breath = rememberBreath(periodMillis = 2000, label = "cta")
         Button(
             onClick = onNext,
             enabled = !state.saving,
-            colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Ink),
-            contentPadding = PaddingValues(horizontal = 32.dp),
-            modifier = Modifier.height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier
+                .height(56.dp)
+                .halo(Glow.copy(alpha = 0.7f), radius = 14.dp, cornerRadius = 28.dp, intensity = { if (last) 0.5f + 0.5f * breath() else 0.45f }),
         ) {
-            Text(if (last) "¡Empezar!" else "Siguiente", style = MaterialTheme.typography.titleMedium)
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .background(ElectricGradient)
+                    .padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (last) "¡Empezar!" else "Siguiente", style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
