@@ -121,7 +121,7 @@ private fun GoalSummary(goal: UserGoal) {
     }
     HorizontalDivider(color = Color.White.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 6.dp))
     Text(
-        "Partías de ${goal.baselineWeeklyUbe.formatUbe()} UBE y ${goal.baselineWeeklySpend.formatEuros()} a la semana.",
+        "Partías de ${(goal.baselineWeeklyUbe / 7).formatUbe()} UBE y ${(goal.baselineWeeklySpend / 7).formatEuros()} al día.",
         style = MaterialTheme.typography.bodyMedium,
     )
     Text(

@@ -42,6 +42,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -109,7 +112,7 @@ fun OnboardingScreen(
         ) { step ->
             when (step) {
                 OnboardingStep.WELCOME -> WelcomeStep()
-                OnboardingStep.HABITS -> HabitsStep(state, viewModel::changeServings)
+                OnboardingStep.HABITS -> HabitsStep(state, viewModel::selectPeriod, viewModel::changeServings)
                 OnboardingStep.SPEND -> SpendStep(state, viewModel::changePrice)
                 OnboardingStep.GOAL -> GoalStep(state, viewModel::selectMode, viewModel::changeLimit)
                 OnboardingStep.SUMMARY -> SummaryStep(state)
@@ -129,7 +132,7 @@ private fun OnboardingUiState.title(): Pair<String, String> = when (step) {
         if (isEditing) {
             "¿Ha cambiado lo que bebías?" to "Si tu punto de partida sigue igual, pasa directamente a la meta."
         } else {
-            "¿Cuánto bebes en una semana normal?" to "Sin juicios: solo es tu punto de partida para medir lo que ganas."
+            "¿Cuánto bebes normalmente?" to "Sin juicios: cuéntalo por día o por semana, como te resulte más fácil. Es tu punto de partida."
         }
     OnboardingStep.SPEND -> "¿Cuánto te cuesta cada una?" to "Pon lo que pagas de media. Así tu ahorro será real."
     OnboardingStep.GOAL -> "¿Cuál es tu rumbo?" to "Puedes cambiarlo cuando quieras desde Ajustes."
@@ -234,21 +237,26 @@ private fun PromiseCard(icon: Int, title: String, body: String) {
 }
 
 @Composable
-private fun HabitsStep(state: OnboardingUiState, onChange: (DrinkType, Int) -> Unit) {
+private fun HabitsStep(
+    state: OnboardingUiState,
+    onPeriod: (ServingsPeriod) -> Unit,
+    onChange: (DrinkType, Int) -> Unit,
+) {
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item { PeriodSelector(state.period, onPeriod) }
         items(state.drinks, key = { it.id }) { drink ->
-            ServingRow(drink, state.weeklyServings[drink.id] ?: 0, onChange)
+            ServingRow(drink, state.servings[drink.id] ?: 0, state.period, onChange)
         }
         item {
             val base = state.baseline
             Text(
                 if (state.keepsPreviousBaseline) {
-                    "Ahora partes de ${base.weeklyUbe.formatUbe()} UBE y ${base.weeklySpend.formatEuros()} a la semana. Toca + solo si ha cambiado."
+                    "Ahora partes de ${state.dailyUbe.formatUbe()} UBE y ${state.dailySpend.formatEuros()} al día. Toca + solo si ha cambiado."
                 } else {
-                    "Unas ${base.weeklyUbe.formatUbe()} UBE y ${base.weeklySpend.formatEuros()} a la semana."
+                    "Unas ${state.dailyUbe.formatUbe()} UBE y ${state.dailySpend.formatEuros()} al día (${base.weeklyUbe.formatUbe()} UBE y ${base.weeklySpend.formatEuros()} a la semana)."
                 },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
@@ -259,7 +267,31 @@ private fun HabitsStep(state: OnboardingUiState, onChange: (DrinkType, Int) -> U
 }
 
 @Composable
-private fun ServingRow(drink: DrinkType, count: Int, onChange: (DrinkType, Int) -> Unit) {
+private fun PeriodSelector(selected: ServingsPeriod, onSelect: (ServingsPeriod) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        ServingsPeriod.entries.forEachIndexed { index, period ->
+            SegmentedButton(
+                selected = period == selected,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onSelect(period)
+                },
+                shape = SegmentedButtonDefaults.itemShape(index, ServingsPeriod.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier.height(48.dp),
+            ) {
+                Text(period.label, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServingRow(drink: DrinkType, count: Int, period: ServingsPeriod, onChange: (DrinkType, Int) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val palette = drink.palette()
     val container by animateColorAsState(if (count > 0) palette.container else MaterialTheme.colorScheme.surface, label = "row")
@@ -297,7 +329,7 @@ private fun ServingRow(drink: DrinkType, count: Int, onChange: (DrinkType, Int) 
                 modifier = Modifier.width(28.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            StepperButton(R.drawable.ic_plus, "Añadir ${drink.name}", enabled = true) {
+            StepperButton(R.drawable.ic_plus, "Añadir ${drink.name} ${period.per}", enabled = count < period.max) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onChange(drink, +1)
             }
@@ -327,7 +359,7 @@ private fun SpendStep(state: OnboardingUiState, onPrice: (DrinkType, Double) -> 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(state.selectedDrinks, key = { it.id }) { drink ->
-            PriceRow(drink, state.weeklyServings[drink.id] ?: 0, onPrice)
+            PriceRow(drink, state.servings[drink.id] ?: 0, state.period, onPrice)
         }
         item {
             Card(
@@ -339,9 +371,9 @@ private fun SpendStep(state: OnboardingUiState, onPrice: (DrinkType, Double) -> 
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${state.baseline.weeklySpend.formatEuros()} a la semana", style = MaterialTheme.typography.headlineSmall)
+                    Text("${state.dailySpend.formatEuros()} al día", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Unos ${(state.baseline.weeklySpend * 30 / 7).formatEuros()} al mes, ${state.averagePricePerServing.formatEuros()} de media por consumición.",
+                        "${state.baseline.weeklySpend.formatEuros()} a la semana y unos ${(state.baseline.weeklySpend * 30 / 7).formatEuros()} al mes. ${state.averagePricePerServing.formatEuros()} de media por consumición.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -351,7 +383,7 @@ private fun SpendStep(state: OnboardingUiState, onPrice: (DrinkType, Double) -> 
 }
 
 @Composable
-private fun PriceRow(drink: DrinkType, servings: Int, onPrice: (DrinkType, Double) -> Unit) {
+private fun PriceRow(drink: DrinkType, servings: Int, period: ServingsPeriod, onPrice: (DrinkType, Double) -> Unit) {
     val palette = drink.palette()
     val max = maxOf(15.0, drink.price * 2).toFloat()
     Card(
@@ -372,7 +404,7 @@ private fun PriceRow(drink: DrinkType, servings: Int, onPrice: (DrinkType, Doubl
                 }
                 Column(Modifier.weight(1f)) {
                     Text(drink.name, style = MaterialTheme.typography.labelLarge, color = palette.ink)
-                    Text("$servings a la semana", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$servings ${period.per}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(drink.price.formatEuros(), style = MaterialTheme.typography.titleLarge, color = palette.ink)
             }

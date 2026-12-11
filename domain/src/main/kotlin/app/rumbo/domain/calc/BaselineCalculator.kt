@@ -28,6 +28,15 @@ object BaselineCalculator {
         return Baseline(ube, spend, kcal.toInt())
     }
 
+    /**
+     * Línea base a partir de un día normal: el usuario indica cuántas toma al día
+     * y la base se guarda en semanas (× 7) para el resto de cálculos.
+     *
+     * @param dailyServings bebida del catálogo -> raciones en un día normal.
+     */
+    fun computeFromDaily(dailyServings: Map<DrinkType, Double>): Baseline =
+        compute(dailyServings.mapValues { (_, servings) -> servings * 7 })
+
     /** Reducción de la primera etapa: un 25 % menos que el consumo de partida. */
     const val FIRST_STAGE_REDUCTION = 0.25
 

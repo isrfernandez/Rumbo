@@ -22,6 +22,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Cómo prefiere contar el usuario su consumo habitual. */
+enum class ServingsPeriod(val label: String, val per: String, val max: Int) {
+    DAY("Por día", "al día", 30),
+    WEEK("Por semana", "a la semana", 99),
+}
+
 /** Pasos del asistente. La bienvenida solo sale la primera vez; el gasto, si hay bebidas marcadas. */
 enum class OnboardingStep { WELCOME, HABITS, SPEND, GOAL, SUMMARY }
 
@@ -33,7 +39,9 @@ data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
     /** Catálogo con los precios ya ajustados por el usuario. */
     val drinks: List<DrinkType> = emptyList(),
-    val weeklyServings: Map<Long, Int> = emptyMap(),
+    val period: ServingsPeriod = ServingsPeriod.DAY,
+    /** Raciones de cada bebida en un día o una semana normal, según [period]. */
+    val servings: Map<Long, Int> = emptyMap(),
     /** Precio medio por consumición que indica el usuario, por bebida. */
     val prices: Map<Long, Double> = emptyMap(),
     val mode: GoalMode = GoalMode.REDUCE,
@@ -43,10 +51,10 @@ data class OnboardingUiState(
 ) {
     val isEditing: Boolean get() = previous != null
 
-    val hasServings: Boolean get() = weeklyServings.values.any { it > 0 }
+    val hasServings: Boolean get() = servings.values.any { it > 0 }
 
     /** Bebidas marcadas en el consumo habitual, para el paso del gasto. */
-    val selectedDrinks: List<DrinkType> get() = drinks.filter { (weeklyServings[it.id] ?: 0) > 0 }
+    val selectedDrinks: List<DrinkType> get() = drinks.filter { (servings[it.id] ?: 0) > 0 }
 
     val steps: List<OnboardingStep>
         get() = buildList {
@@ -66,9 +74,9 @@ data class OnboardingUiState(
 
     val baseline: Baseline
         get() = previous?.takeIf { !hasServings }?.baseline
-            ?: BaselineCalculator.compute(
-                drinks.associateWith { (weeklyServings[it.id] ?: 0).toDouble() }.filterValues { it > 0 },
-            )
+            ?: drinks.associateWith { (servings[it.id] ?: 0).toDouble() }.filterValues { it > 0 }.let {
+                if (period == ServingsPeriod.DAY) BaselineCalculator.computeFromDaily(it) else BaselineCalculator.compute(it)
+            }
 
     val suggestedLimit: Double get() = BaselineCalculator.suggestedDailyLimit(baseline)
     val effectiveLimit: Double get() = if (mode == GoalMode.ABSTAIN) 0.0 else dailyLimit ?: suggestedLimit
@@ -85,11 +93,15 @@ data class OnboardingUiState(
     val monthlySavingsEstimate: Double
         get() = BaselineCalculator.monthlySavings(baseline, effectiveWeeklyLimit)
 
+    val dailyUbe: Double get() = baseline.weeklyUbe / 7
+    val dailySpend: Double get() = baseline.weeklySpend / 7
+
     /** Gasto medio por consumición de lo que se bebe ahora. */
     val averagePricePerServing: Double
         get() {
-            val servings = selectedDrinks.sumOf { weeklyServings[it.id] ?: 0 }
-            return if (servings == 0) 0.0 else baseline.weeklySpend / servings
+            val count = selectedDrinks.sumOf { servings[it.id] ?: 0 }
+            val spend = if (period == ServingsPeriod.DAY) dailySpend else baseline.weeklySpend
+            return if (count == 0) 0.0 else spend / count
         }
 }
 
@@ -130,8 +142,17 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun changeServings(drink: DrinkType, delta: Int) = form.update {
-        val current = it.weeklyServings[drink.id] ?: 0
-        it.copy(weeklyServings = it.weeklyServings + (drink.id to (current + delta).coerceIn(0, 99)))
+        val current = it.servings[drink.id] ?: 0
+        it.copy(servings = it.servings + (drink.id to (current + delta).coerceIn(0, it.period.max)))
+    }
+
+    /** Cambia entre contar por día o por semana, convirtiendo lo ya marcado. */
+    fun selectPeriod(period: ServingsPeriod) = form.update { s ->
+        if (s.period == period) return@update s
+        val converted = s.servings.mapValues { (_, n) ->
+            if (period == ServingsPeriod.WEEK) n * 7 else Math.round(n / 7.0).toInt()
+        }.mapValues { (_, n) -> n.coerceIn(0, period.max) }
+        s.copy(period = period, servings = converted)
     }
 
     /** Precio redondeado a 10 céntimos. */
