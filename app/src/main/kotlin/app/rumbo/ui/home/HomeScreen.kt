@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -81,15 +82,22 @@ import app.rumbo.ui.components.GradientProgressRing
 import app.rumbo.ui.components.formatEuros
 import app.rumbo.ui.components.formatThousands
 import app.rumbo.ui.components.formatUbe
-import app.rumbo.ui.theme.Amber
-import app.rumbo.ui.theme.HeroGradient
-import app.rumbo.ui.theme.Mint
-import app.rumbo.ui.theme.PetrolLight
-import app.rumbo.ui.theme.Warning
+import app.rumbo.ui.theme.AuroraOrbs
+import app.rumbo.ui.theme.ElectricGradient
+import app.rumbo.ui.theme.Frost
+import app.rumbo.ui.theme.Glow
+import app.rumbo.ui.theme.Iris
+import app.rumbo.ui.theme.LocalRumboDark
+import app.rumbo.ui.theme.NearLimit
+import app.rumbo.ui.theme.WarningGlow
+import app.rumbo.ui.theme.flowingGradient
+import app.rumbo.ui.theme.halo
+import app.rumbo.ui.theme.rememberBreath
 import app.rumbo.ui.theme.icon
 import app.rumbo.ui.theme.palette
 import app.rumbo.ui.theme.shortLabel
 import java.time.LocalTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -170,23 +178,10 @@ private fun Hero(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-            .background(HeroGradient),
+            .flowingGradient(),
     ) {
-        // Círculos decorativos que respiran despacio.
-        val breathe = rememberInfiniteTransition(label = "breathe")
-        val drift by breathe.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
-        Box(
-            Modifier
-                .offset(x = (250 + 20 * drift).dp, y = (-60).dp)
-                .size(220.dp)
-                .background(Amber.copy(alpha = 0.16f), CircleShape),
-        )
-        Box(
-            Modifier
-                .offset(x = (-40).dp, y = (230 - 16 * drift).dp)
-                .size(180.dp)
-                .background(PetrolLight.copy(alpha = 0.14f), CircleShape),
-        )
+        // Orbes de luz que orbitan despacio sobre el degradado.
+        AuroraOrbs(Modifier.matchParentSize())
 
         Column(
             Modifier
@@ -196,7 +191,7 @@ private fun Hero(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(greeting(), style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                    Text(statusLine(dashboard), style = MaterialTheme.typography.bodyMedium, color = Mint)
+                    Text(statusLine(dashboard), style = MaterialTheme.typography.bodyMedium, color = Frost)
                 }
                 StreakPill(dashboard?.currentStreak ?: 0)
             }
@@ -220,12 +215,14 @@ private fun RingWithNumbers(dashboard: Dashboard?) {
     val status = dashboard?.status ?: DayStatus.CLEAR
     val end by animateColorAsState(
         when (status) {
-            DayStatus.CLEAR, DayStatus.ON_TRACK -> Amber
-            DayStatus.NEAR_LIMIT -> Color(0xFFFF9F43)
-            DayStatus.OVER_LIMIT -> Warning
+            DayStatus.CLEAR, DayStatus.ON_TRACK -> Glow
+            DayStatus.NEAR_LIMIT -> NearLimit
+            DayStatus.OVER_LIMIT -> WarningGlow
         },
         label = "ringColor",
     )
+    // El halo del anillo respira con el color del estado del día.
+    val breath = rememberBreath(periodMillis = 2800, label = "ringHalo")
     val ube by animateFloatAsState(
         (dashboard?.today?.ube ?: 0.0).toFloat(),
         animationSpec = tween(800, easing = FastOutSlowInEasing),
@@ -233,10 +230,11 @@ private fun RingWithNumbers(dashboard: Dashboard?) {
     )
     GradientProgressRing(
         progress = dashboard?.dayProgress ?: 0f,
-        colors = listOf(PetrolLight, end),
+        colors = listOf(Iris, end),
         trackColor = Color.White.copy(alpha = 0.14f),
         size = 210.dp,
         strokeWidth = 20.dp,
+        modifier = Modifier.halo(end.copy(alpha = 0.55f), radius = 30.dp, intensity = { 0.55f + 0.45f * breath() }),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(ube.toDouble().formatUbe(), style = MaterialTheme.typography.displayLarge, color = Color.White)
@@ -245,7 +243,7 @@ private fun RingWithNumbers(dashboard: Dashboard?) {
                 dashboard.goal.mode == GoalMode.ABSTAIN -> "UBE hoy · meta 0"
                 else -> "de ${dashboard.goal.dailyLimitUbe.formatUbe()} UBE hoy"
             }
-            Text(limitText, style = MaterialTheme.typography.bodyMedium, color = Mint)
+            Text(limitText, style = MaterialTheme.typography.bodyMedium, color = Frost)
             AnimatedContent(
                 targetState = status,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -276,7 +274,7 @@ private fun BoxScope.FloatingBubble(bubble: Bubble, onDone: () -> Unit) {
     Text(
         bubble.text,
         style = MaterialTheme.typography.titleMedium,
-        color = Amber,
+        color = Glow,
         modifier = Modifier
             .align(Alignment.TopEnd)
             .offset(x = (-12).dp, y = (40 - 60 * p).dp)
@@ -304,9 +302,10 @@ private fun StreakPill(days: Int) {
         Icon(
             painterResource(R.drawable.ic_flame_filled),
             contentDescription = "Racha",
-            tint = if (days > 0) Amber else Color.White.copy(alpha = 0.5f),
+            tint = if (days > 0) Glow else Color.White.copy(alpha = 0.5f),
             modifier = Modifier
                 .size(22.dp)
+                .then(if (days > 0) Modifier.halo(Glow.copy(alpha = 0.6f), radius = 8.dp) else Modifier)
                 .scale(if (days > 0) scale else 1f),
         )
         Text(days.toString(), style = MaterialTheme.typography.titleMedium, color = Color.White)
@@ -317,21 +316,40 @@ private fun StreakPill(days: Int) {
 private fun StatsRow(dashboard: Dashboard, modifier: Modifier = Modifier) {
     val saved by animateFloatAsState(dashboard.savedEuros.toFloat(), tween(900), label = "saved")
     val kcal by animateFloatAsState(dashboard.avoidedKcal.toFloat(), tween(900), label = "kcal")
+    val night = LocalRumboDark.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatChip("Racha", if (dashboard.currentStreak == 1) "1 día" else "${dashboard.currentStreak} días", Color(0xFFFFE7D6), Color(0xFF8A3B12), Modifier.weight(1f))
-        StatChip("Ahorrado", saved.toDouble().roundForDisplay().formatEuros(), Color(0xFFFFF1DC), Color(0xFF6B4310), Modifier.weight(1f))
-        StatChip("kcal evitadas", kcal.toInt().formatThousands(), Color(0xFFE9E4FF), Color(0xFF3F2A8C), Modifier.weight(1f))
+        StatChip(
+            "Racha",
+            if (dashboard.currentStreak == 1) "1 día" else "${dashboard.currentStreak} días",
+            if (night) listOf(Color(0xFF241552), Color(0xFF16224A)) else listOf(Color(0xFFEDE7FF), Color(0xFFE3E9FF)),
+            if (night) Color(0xFFE2D8FF) else Color(0xFF3B1A86),
+            Modifier.weight(1f),
+        )
+        StatChip(
+            "Ahorrado",
+            saved.toDouble().roundForDisplay().formatEuros(),
+            if (night) listOf(Color(0xFF0B2E3A), Color(0xFF0D2440)) else listOf(Color(0xFFD3F2FB), Color(0xFFE0F7FF)),
+            if (night) Color(0xFFBFF3FF) else Color(0xFF003E52),
+            Modifier.weight(1f),
+        )
+        StatChip(
+            "kcal evitadas",
+            kcal.toInt().formatThousands(),
+            if (night) listOf(Color(0xFF15204F), Color(0xFF16224A)) else listOf(Color(0xFFDCE6FF), Color(0xFFE6ECF8)),
+            if (night) Color(0xFFD5DEFF) else Color(0xFF1A2A8A),
+            Modifier.weight(1f),
+        )
     }
 }
 
 private fun Double.roundForDisplay(): Double = Math.round(this).toDouble()
 
 @Composable
-private fun StatChip(label: String, value: String, container: Color, ink: Color, modifier: Modifier = Modifier) {
+private fun StatChip(label: String, value: String, container: List<Color>, ink: Color, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(container)
+            .background(Brush.linearGradient(container))
             .padding(12.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = ink)
@@ -349,6 +367,8 @@ private fun DrinkTile(drink: DrinkType, onClick: () -> Unit, modifier: Modifier 
         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "tileScale",
     )
+    // Al pulsar, la tarjeta se enciende con un halo de su color.
+    val glow by animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 120 else 600), label = "tileGlow")
     Card(
         onClick = onClick,
         interactionSource = interaction,
@@ -356,14 +376,21 @@ private fun DrinkTile(drink: DrinkType, onClick: () -> Unit, modifier: Modifier 
         colors = CardDefaults.cardColors(containerColor = palette.container),
         modifier = modifier
             .height(108.dp)
-            .scale(scale),
+            .scale(scale)
+            .halo(palette.accent, radius = 14.dp, cornerRadius = 22.dp, intensity = { glow }),
     ) {
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.size(42.dp).background(palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .halo(palette.accent.copy(alpha = 0.5f), radius = 6.dp)
+                    .background(Brush.linearGradient(listOf(palette.accent, palette.accent.copy(alpha = 0.75f))), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(painterResource(drink.icon()), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Text(drink.shortLabel(), style = MaterialTheme.typography.titleSmall, color = palette.ink, modifier = Modifier.padding(top = 4.dp))
@@ -375,22 +402,43 @@ private fun DrinkTile(drink: DrinkType, onClick: () -> Unit, modifier: Modifier 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AllDrinksSheet(drinks: List<DrinkType>, onPick: (DrinkType) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { GlowHandle() },
+    ) {
         Text("Todas las bebidas", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
         LazyColumn(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(drinks, key = { it.id }) { drink ->
+            itemsIndexed(drinks, key = { _, drink -> drink.id }) { index, drink ->
                 val palette = drink.palette()
+                // Entrada en cascada: cada fila sube y aparece un instante después de la anterior.
+                val appear = remember { Animatable(0f) }
+                LaunchedEffect(Unit) {
+                    delay(35L * index.coerceAtMost(10))
+                    appear.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
+                }
                 Card(
                     onClick = { onPick(drink) },
                     shape = MaterialTheme.shapes.medium,
                     colors = CardDefaults.cardColors(containerColor = palette.container),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = appear.value.coerceIn(0f, 1f)
+                            translationY = (1f - appear.value) * 28.dp.toPx()
+                        },
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(40.dp).background(palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .halo(palette.accent.copy(alpha = 0.45f), radius = 6.dp)
+                                .background(palette.accent, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(painterResource(drink.icon()), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                         Column(Modifier.weight(1f)) {
@@ -403,6 +451,19 @@ private fun AllDrinksSheet(drinks: List<DrinkType>, onPick: (DrinkType) -> Unit,
             }
         }
     }
+}
+
+/** Asa del panel: una píldora en degradado eléctrico con halo que respira. */
+@Composable
+private fun GlowHandle() {
+    val breath = rememberBreath(periodMillis = 2000, label = "handle")
+    Box(
+        Modifier
+            .padding(vertical = 14.dp)
+            .size(width = 44.dp, height = 5.dp)
+            .halo(Glow.copy(alpha = 0.7f), radius = 8.dp, cornerRadius = 3.dp, intensity = { 0.4f + 0.6f * breath() })
+            .background(ElectricGradient, RoundedCornerShape(3.dp)),
+    )
 }
 
 private fun greeting(): String = when (LocalTime.now().hour) {

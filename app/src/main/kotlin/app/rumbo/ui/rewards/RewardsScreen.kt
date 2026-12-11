@@ -22,11 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rumbo.domain.model.Milestone
 import app.rumbo.ui.components.formatEuros
+import app.rumbo.ui.theme.ElectricGradient
+import app.rumbo.ui.theme.Glow
+import app.rumbo.ui.theme.halo
 
 @Composable
 fun RewardsScreen(viewModel: RewardsViewModel = hiltViewModel()) {
@@ -69,13 +73,22 @@ private fun MilestoneRow(milestone: Milestone, badge: String) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(if (milestone.isUnlocked) colors.primary else colors.surfaceVariant, CircleShape),
+                    .then(
+                        if (milestone.isUnlocked) {
+                            // Logro conseguido: medalla en degradado eléctrico que brilla.
+                            Modifier
+                                .halo(Glow.copy(alpha = 0.55f), radius = 10.dp)
+                                .background(ElectricGradient, CircleShape)
+                        } else {
+                            Modifier.background(colors.surfaceVariant, CircleShape)
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     badge,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (milestone.isUnlocked) colors.onPrimary else colors.onSurfaceVariant,
+                    color = if (milestone.isUnlocked) Color.White else colors.onSurfaceVariant,
                 )
             }
             Column(Modifier.weight(1f)) {
